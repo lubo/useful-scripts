@@ -53,18 +53,21 @@ def _host_rate_limits_parser() -> Callable[[str], float | int | str]:
 
 async def run_command(args: argparse.Namespace, raindrop_api_key: str) -> None:
     async with RaindropClient(raindrop_api_key) as raindrop_client:
-        match args.command:
+        match args.command:  # type: ignore[explicit-any-use]
             case "export-collection":
-                await export_collection(raindrop_client, args.collection_id)
+                await export_collection(
+                    raindrop_client,
+                    args.collection_id,  # type: ignore[explicit-any-use]
+                )
             case "maintain-collection":
                 await maintain_collection(
                     raindrop_client,
-                    args.collection_id,
+                    args.collection_id,  # type: ignore[explicit-any-use]
                     MaintainCollectionOptions(
-                        args.host_rate_limits,
-                        args.no_archive,
-                        args.no_archive_broken,
-                        args.no_checks,
+                        args.host_rate_limits,  # type: ignore[explicit-any-use]
+                        args.no_archive,  # type: ignore[explicit-any-use]
+                        args.no_archive_broken,  # type: ignore[explicit-any-use]
+                        args.no_checks,  # type: ignore[explicit-any-use]
                     ),
                 )
             case _:
@@ -134,8 +137,9 @@ def _main() -> None:
 
     args = arg_parser.parse_args()
 
+    # type: ignore[explicit-any-use]
     with args.raindrop_api_key_file.open() as f:
-        api_key: str = f.read().strip()
+        api_key: str = f.read().strip()  # type: ignore[explicit-any-use]
 
     asyncio.run(run_command(args, api_key))
 

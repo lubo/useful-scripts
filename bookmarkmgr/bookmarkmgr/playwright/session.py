@@ -105,7 +105,7 @@ class Session:
             return
 
         async with await self._browser.new_page() as page:
-            user_agent = await page.evaluate("navigator.userAgent")
+            user_agent: str = await page.evaluate("navigator.userAgent")
         if (user_agent_match := _USER_AGENT_PATTERN.match(user_agent)) is None:
             msg = f"Unexpected user agent: {user_agent}"
             raise ValueError(msg)
