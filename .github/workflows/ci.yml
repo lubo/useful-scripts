@@ -68,8 +68,8 @@ jobs:
           VALIDATE_PYTHON_PYINK: false
           VALIDATE_PYTHON_PYLINT: false
 
-  pyrefly:
-    name: Pyrefly
+  lint-test:
+    name: Lint & Test
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
@@ -86,4 +86,6 @@ jobs:
       - run: sudo apt-get update
       - run: sudo apt-get install -y --no-install-recommends python3-poetry
       - run: poetry install
-      - run: poetry run pyrefly check
+      - run: make --keep-going lint-pyrefly test
+        env:
+          BOOKMARKMGR_BROWSER_EXECUTABLE: google-chrome
