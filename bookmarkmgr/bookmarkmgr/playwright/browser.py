@@ -1,3 +1,4 @@
+import os
 import shutil
 from typing import Self, TYPE_CHECKING
 
@@ -22,8 +23,12 @@ class BrowserManager:
         if self._browser is not None:
             return self
 
-        if not (executable_path := shutil.which(BROWSER_EXECUTABLE)):
-            message = f"Executable not found: {BROWSER_EXECUTABLE}"
+        executable = (
+            os.getenv("BOOKMARKMGR_BROWSER_EXECUTABLE") or BROWSER_EXECUTABLE
+        )
+
+        if not (executable_path := shutil.which(executable)):
+            message = f"Executable not found: {executable}"
             raise RuntimeError(message)
 
         self._browser = await self._playwright.chromium.launch(
