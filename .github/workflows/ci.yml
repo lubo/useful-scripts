@@ -86,6 +86,16 @@ jobs:
       - run: sudo apt-get update
       - run: sudo apt-get install -y --no-install-recommends python3-poetry
       - run: poetry install
+      - name: Install Google Chrome policies
+        run: |
+          set -ex
+          sudo mkdir -p /etc/opt/chrome/policies/managed
+          sudo tee /etc/opt/chrome/policies/managed/all.json <<EOF
+          {
+            "HttpsOnlyMode": "force_enabled"
+          }
+          EOF
       - run: make --keep-going lint-pyrefly test
         env:
           BOOKMARKMGR_BROWSER_EXECUTABLE: google-chrome
+          PYTEST_ADDOPTS: --runxfail
