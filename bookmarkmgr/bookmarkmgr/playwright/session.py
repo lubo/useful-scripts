@@ -7,12 +7,12 @@ from typing import override, Self, TYPE_CHECKING, TypedDict, Unpack
 from playwright.async_api import (
     Error as PlaywrightError,
 )
-from playwright.async_api import (
-    # Playwright crashes without Route type present with:
-    #
-    #   NameError: Page.__aexit__: name 'Route' is not defined
-    Route,
-)
+
+# Playwright crashes without these types present with:
+#
+#   NameError: Page.__aexit__: name 'Route' is not defined
+from playwright.async_api import Response as PlaywrightResponse
+from playwright.async_api import Route
 from yarl import URL
 
 from bookmarkmgr.asyncio import RateLimiter
@@ -77,6 +77,21 @@ RETRYABLE_STATUS_CODES = {
 
 # 2x Chrome maximum, lets the browser time out first.
 TIMEOUT = 10 * 60 * 1000
+
+
+def _process_goto_error(error: PlaywrightError) -> None:
+    message_1st_line = error.message.splitlines()[0]
+
+    if message_1st_line == "Page.goto: Download is starting":
+        return
+
+    if (match := _PAGE_GOTO_ERROR_PATTERN.match(message_1st_line)) is not None:
+        code, url = match.group(1, 2)
+        message = f"{code}: GET {url}"
+        raise RequestError(message) from error
+
+    message = "Unrecognized error message: " + message_1st_line
+    raise ValueError(message) from None
 
 
 class _SessionRequestOptions(TypedDict, total=False):
@@ -151,29 +166,31 @@ class Session:
 
             await route.abort(error_code="blockedbyclient")
 
+        internal_response = None
+
+        def on_response(response: PlaywrightResponse) -> None:
+            nonlocal internal_response
+
+            if (
+                response.request.is_navigation_request()
+                and response.request.frame == page.main_frame
+            ):
+                internal_response = response
+
         async with await self._context.new_page() as page:
             await page.route("**/*", handle_route)
+            page.on("response", on_response)
 
             # {{BrowserContext,Page}.request,Route}.fetch() don't use the
             # browser to perform the request.
             try:
-                internal_response = await page.goto(
+                await page.goto(
                     str(url),
                     timeout=TIMEOUT,
                     wait_until="commit",
                 )
             except PlaywrightError as error:
-                if (
-                    match := _PAGE_GOTO_ERROR_PATTERN.match(error.message)
-                ) is None:
-                    message = (
-                        "Unrecognized error message: "
-                        + error.message.splitlines()[0]
-                    )
-                    raise ValueError(message) from None
-                error_code, error_url = match.group(1, 2)
-                message = f"{error_code}: GET {error_url}"
-                raise RequestError(message) from error
+                _process_goto_error(error)
 
             if internal_response is None:
                 msg = f"Invalid URL: {url}"
@@ -211,10 +228,21 @@ class Session:
                 status_text,
                 redirect_url=redirect_url,
             )
-            if redirect_url is None:
-                response.content = await internal_response.body()
             for header in await internal_response.headers_array():
                 response.headers[header["name"]] = header["value"]
+            if (
+                redirect_url is None
+                # Response.body() crashes with:
+                #   playwright._impl._errors.Error: Response.body: Protocol
+                #   error (Network.getResponseBody): No resource with given
+                #   identifier found
+                #   Response body is not available for a response that was
+                #   navigated away from. Read response.body() before triggering
+                #   any navigation.
+                and response.headers.get("content-type")
+                != "application/octet-stream"
+            ):
+                response.content = await internal_response.body()
 
         return response
 

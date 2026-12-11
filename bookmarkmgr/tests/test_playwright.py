@@ -51,6 +51,22 @@ async def test_https_is_not_blocked(client_session: Session) -> None:
 
 
 @pytest.mark.asyncio(loop_scope="module")
+async def test_octet_stream_response(client_session: Session) -> None:
+    response = await client_session.get("https://httpbin.org/bytes/0")
+
+    actual = dict(  # noqa: C408
+        status_code=response.status_code,
+        content_type=response.headers.get("content-type"),
+    )
+    expected = dict(  # noqa: C408
+        status_code=200,
+        content_type="application/octet-stream",
+    )
+
+    assert actual == expected
+
+
+@pytest.mark.asyncio(loop_scope="module")
 async def test_redirect_allowed(client_session: Session) -> None:
     response = await client_session.get(
         "https://httpbin.org/redirect/1",
