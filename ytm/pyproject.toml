@@ -6,7 +6,7 @@ authors = []
 requires-python = ">=3.12"
 dependencies = [
     "playwright>=1.65.3",
-    "yt-dlp>=2026.11.23",
+    "yt-dlp>=2026.12.6",
     "ytmusicapi>=1.12.4",
 ]
 
