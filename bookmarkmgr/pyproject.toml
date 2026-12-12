@@ -1,9 +1,9 @@
 [dependency-groups]
 dev = [
-    "pyrefly>=1.5.1",
+    "pyrefly>=1.5.3",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
-    "types-tqdm>=4.70.0.20261201",
+    "types-tqdm>=4.70.0.20261204",
 ]
 
 [project]
