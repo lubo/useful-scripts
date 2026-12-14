@@ -51,6 +51,17 @@ async def test_https_is_not_blocked(client_session: Session) -> None:
 
 
 @pytest.mark.asyncio(loop_scope="module")
+async def test_invalid_url(client_session: Session) -> None:
+    url = "about:blank"
+
+    with pytest.raises(
+        ValueError,
+        match=r"Invalid URL: " + re.escape(url),
+    ):
+        await client_session.get(url)
+
+
+@pytest.mark.asyncio(loop_scope="module")
 async def test_redirect_allowed(client_session: Session) -> None:
     response = await client_session.get(
         "https://httpbin.org/redirect/1",
