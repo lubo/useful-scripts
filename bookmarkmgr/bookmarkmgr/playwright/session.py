@@ -4,15 +4,7 @@ from http import HTTPStatus
 import re
 from typing import override, Self, TYPE_CHECKING, TypedDict, Unpack
 
-from playwright.async_api import (
-    Error as PlaywrightError,
-)
-from playwright.async_api import (
-    # Playwright crashes without Route type present with:
-    #
-    #   NameError: Page.__aexit__: name 'Route' is not defined
-    Route,
-)
+import playwright.async_api
 from yarl import URL
 
 from bookmarkmgr.asyncio import RateLimiter
@@ -142,7 +134,12 @@ class Session:
         if params is not None:
             url = url.update_query(params)
 
-        async def handle_route(route: Route) -> None:
+        async def handle_route(
+            # Playwright crashes without Route being imported at runtime with:
+            #
+            #   NameError: Page.__aexit__: name 'Route' is not defined
+            route: playwright.async_api.Route,
+        ) -> None:
             # Browser may rewrite URLs like https://example.com to
             # https://example.com/, etc.
             if URL(route.request.url) == url.with_fragment(None):
@@ -162,7 +159,7 @@ class Session:
                     timeout=TIMEOUT,
                     wait_until="commit",
                 )
-            except PlaywrightError as error:
+            except playwright.async_api.Error as error:
                 if (
                     match := _PAGE_GOTO_ERROR_PATTERN.match(error.message)
                 ) is None:
