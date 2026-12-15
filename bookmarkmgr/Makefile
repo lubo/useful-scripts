@@ -1,8 +1,12 @@
 POETRY_RUN := poetry run
 
-.PHONY: all lint lint-pyrefly lint-ruff test
+.PHONY: all format lint lint-pyrefly lint-ruff test
 
-all: lint test
+all: format lint test
+
+format:
+	$(POETRY_RUN) ruff check --fix --unsafe-fixes
+	$(POETRY_RUN) ruff format
 
 lint: lint-ruff lint-pyrefly
 
