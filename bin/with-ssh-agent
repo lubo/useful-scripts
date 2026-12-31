@@ -19,16 +19,39 @@ set -eo pipefail
 SANDBOX_GID=65534
 SANDBOX_UID=65534
 
-if [[ ! "${WITH_SSH_AGENT}" ]]; then
-	export WITH_SSH_AGENT=1
+ssh_agent_subprocess() {
+	local -r RUN_IN_INTERACTIVE_SHELL=$1
+	shift
 
-	APP_DIR=${XDG_RUNTIME_DIR:?}/with-ssh-agent
+	ssh-add || true
+
+	if (($# > 0)); then
+		exec "$@"
+	fi
+
+	# shellcheck disable=SC2016
+	local -r COMMAND=' PS1="(ssh-agent) ${PS1}"'
+
+	exec "${RUN_IN_INTERACTIVE_SHELL}" "${COMMAND}"
+}
+
+main() {
+	local PARENT_DIR RUN_IN_INTERACTIVE_SHELL
+	PARENT_DIR=$(dirname "$0")
+	RUN_IN_INTERACTIVE_SHELL=$(
+		realpath "${PARENT_DIR}/../run-in-interactive-shell"
+	)
+	readonly PARENT_DIR RUN_IN_INTERACTIVE_SHELL
+
+	local -r APP_DIR=${XDG_RUNTIME_DIR:?}/with-ssh-agent
 	mkdir -p "${APP_DIR}"
 
 	# Running ssh-agent without arguments requires the home directory in
 	# /etc/passwd to be set correctly to work properly. See:
 	# https://github.com/openssh/openssh-portable/blob/eb34f95206c3556e10046f091ea95431c4be84f8/ssh-add.c#L1027
+	local GID
 	GID=$(id -g)
+	readonly GID
 	getent group "${GID}" |
 		awk \
 			-F : \
@@ -45,6 +68,8 @@ if [[ ! "${WITH_SSH_AGENT}" ]]; then
 			'{$3=uid; $4=gid}1' \
 			>"${APP_DIR}/passwd"
 
+	export -f ssh_agent_subprocess
+
 	exec bwrap \
 		--die-with-parent \
 		--dev-bind / / \
@@ -56,22 +81,12 @@ if [[ ! "${WITH_SSH_AGENT}" ]]; then
 		--perms 0700 \
 		--tmpfs ~/.ssh/agent \
 		-- \
-		"$0" "$@"
-fi
+		ssh-agent \
+		-- \
+		bash \
+		-c 'ssh_agent_subprocess "$@"' \
+		-- \
+		"${RUN_IN_INTERACTIVE_SHELL}" "$@"
+}
 
-if [[ ! "${SSH_AGENT_PID}" ]]; then
-	exec ssh-agent -- "$0" "$@"
-fi
-
-ssh-add || true
-
-if [[ "$#" -gt 0 ]]; then
-	exec "$@"
-fi
-
-PARENT_DIR=$(dirname "$0")
-RUN_IN_INTERACTIVE_SHELL=$(realpath "${PARENT_DIR}/../run-in-interactive-shell")
-# shellcheck disable=SC2016
-COMMAND=' PS1="(ssh-agent) ${PS1}"'
-
-exec "${RUN_IN_INTERACTIVE_SHELL}" "${COMMAND}"
+main "$@"
